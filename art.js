@@ -97,7 +97,7 @@ function grain(ctx, W, H, amount) {
   ctx.globalAlpha = amount;
   ctx.globalCompositeOperation = 'overlay';
   const pat = ctx.createPattern(grainTile, 'repeat');
-  const sc = Math.max(1, W / 1000);
+  const sc = Math.max(0.3, W / 1100);
   ctx.scale(sc, sc);
   ctx.fillStyle = pat;
   ctx.fillRect(0, 0, W / sc, H / sc);
@@ -130,16 +130,18 @@ const S = {};
 
 S.mesh = (ctx, W, H, r, pal) => {
   const p = byLum(pal);
-  ctx.fillStyle = r() < 0.5 ? p[0] : p[1]; ctx.fillRect(0, 0, W, H);
-  const n = r.int(6, 9);
+  ctx.fillStyle = mix(p[0], '#000000', 0.2); ctx.fillRect(0, 0, W, H);
+  const cols = [...pal.slice(1)].sort(() => r() - 0.5);
+  const n = r.int(5, 7);
   for (let i = 0; i < n; i++) {
-    const x = r.range(-0.2, 1.2) * W, y = r.range(-0.1, 1.1) * H, rad = r.range(0.45, 0.95) * Math.max(W, H) * 0.75;
-    const c = r.pick(pal);
+    const x = r.range(-0.15, 1.15) * W, y = (i + r.range(-0.3, 0.6)) / n * H, rad = r.range(0.75, 1.15) * W;
+    const c = cols[i % cols.length];
     const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    g.addColorStop(0, rgba(c, 0.95)); g.addColorStop(0.45, rgba(c, 0.45)); g.addColorStop(1, rgba(c, 0));
+    g.addColorStop(0, rgba(c, 0.9)); g.addColorStop(0.4, rgba(c, 0.5)); g.addColorStop(0.75, rgba(c, 0.12)); g.addColorStop(1, rgba(c, 0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
-  return { grain: 0.18 };
+  vignette(ctx, W, H, 0.25);
+  return { grain: 0.2 };
 };
 
 S.waves = (ctx, W, H, r, pal) => {
@@ -169,7 +171,7 @@ S.mountains = (ctx, W, H, r, pal) => {
   const p = byLum(pal);
   vgrad(ctx, W, H, [[0, p[1]], [0.55, p[3]], [1, p[4]]]);
   // солнце
-  const sx = r.range(0.25, 0.75) * W, sy = r.range(0.28, 0.45) * H, sr = W * r.range(0.12, 0.2);
+  const sx = r.range(0.25, 0.75) * W, sy = r.range(0.2, 0.3) * H, sr = W * r.range(0.12, 0.2);
   const halo = ctx.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 4);
   halo.addColorStop(0, rgba(p[4], 0.6)); halo.addColorStop(1, rgba(p[4], 0));
   ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
@@ -177,7 +179,7 @@ S.mountains = (ctx, W, H, r, pal) => {
   const n = makeNoise(r), layers = r.int(5, 7);
   for (let i = 0; i < layers; i++) {
     const t = i / (layers - 1);
-    const base = H * (0.42 + t * 0.42), amp = H * (0.16 - t * 0.08);
+    const base = H * (0.5 + t * 0.4), amp = H * (0.17 - t * 0.09);
     const col = mix(mix(p[3], p[2], 0.4), p[0], 0.25 + t * 0.75);
     ctx.beginPath(); ctx.moveTo(0, H);
     const sc = 1.6 + i * 0.5;
@@ -213,13 +215,14 @@ S.aurora = (ctx, W, H, r, pal) => {
       const y = baseY + amp * n.fbm(u * 1.4 + b * 7, b, 3) * 2;
       const inten = Math.max(0, n(u * 6 + b * 3, 4.2 + b) * 0.5 + 0.55);
       const h = len * (0.5 + inten);
-      const g = ctx.createLinearGradient(0, y, 0, y - h);
+      const foot = h * 0.1;
+      const g = ctx.createLinearGradient(0, y + foot, 0, y - h);
       g.addColorStop(0, rgba(c1, 0));
-      g.addColorStop(0.06, rgba(c1, 0.10 * inten));
-      g.addColorStop(0.35, rgba(c2, 0.05 * inten));
+      g.addColorStop(0.12, rgba(c1, 0.32 * inten));
+      g.addColorStop(0.45, rgba(c2, 0.12 * inten));
       g.addColorStop(1, rgba(c2, 0));
       ctx.fillStyle = g;
-      ctx.fillRect(x, y - h, step * 1.6, h);
+      ctx.fillRect(x, y - h, step * 1.6, h + foot);
     }
   }
   ctx.globalCompositeOperation = 'source-over';
@@ -337,7 +340,7 @@ S.tesseract = (ctx, W, H, r, pal) => {
   for (let i = 0; i < 16; i++) for (let b = 0; b < 4; b++) { const j = i ^ (1 << b); if (j > i) edges.push([i, j]); }
   const planes = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
   const ang0 = planes.map(() => r.range(0, Math.PI * 2)), dAng = planes.map(() => r.range(-0.05, 0.05));
-  const ghosts = r.int(10, 22), cx = W / 2, cy = H * r.range(0.42, 0.55), size = W * r.range(0.2, 0.27);
+  const ghosts = r.int(10, 22), cx = W / 2, cy = H * r.range(0.42, 0.55), size = W * r.range(0.3, 0.38);
   const project = (v, ang) => {
     let q = v.slice();
     planes.forEach(([a, b], k) => { const c = Math.cos(ang[k]), s = Math.sin(ang[k]); const x = q[a], y = q[b]; q[a] = x * c - y * s; q[b] = x * s + y * c; });

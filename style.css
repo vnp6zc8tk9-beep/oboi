@@ -46,7 +46,6 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 
 .lock { position: absolute; inset: 0; pointer-events: none; text-align: center; color: rgba(255,255,255,.92); text-shadow: 0 1px 12px rgba(0,0,0,.25); padding-top: 11%; transition: opacity .2s; }
 .lock.off { opacity: 0; }
-.lock-date { font-size: clamp(11px, 3.4cqw, 15px); font-weight: 500; }
 .phone { container-type: size; }
 .lock-date { font-size: 4.2cqw; }
 .lock-time { font-family: var(--display); font-weight: 600; font-size: 24cqw; line-height: 1; letter-spacing: -0.01em; margin-top: 1cqw; }
