@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Обои</title>
+<meta name="description" content="Генератор красивых обоев для iPhone">
+<meta name="theme-color" content="#0c0c0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Обои">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&f[]=clash-display@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1 class="brand">Обои</h1>
+    <div class="top-actions">
+      <button class="icon-btn" id="favListBtn" aria-label="Избранное">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" aria-label="Настройки">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="phone" id="phone">
+      <canvas id="preview" aria-label="Предпросмотр обоев"></canvas>
+      <div class="lock" id="lock" aria-hidden="true">
+        <div class="lock-date" id="lockDate"></div>
+        <div class="lock-time" id="lockTime"></div>
+      </div>
+      <div class="busy" id="busy"><span></span></div>
+    </div>
+    <p class="hint" id="hint">Проведите по картинке влево, чтобы получить новую</p>
+  </main>
+
+  <section class="controls">
+    <div class="row chips" id="styles" role="tablist" aria-label="Стиль"></div>
+    <div class="row chips pal" id="palettes" aria-label="Палитра"></div>
+    <div class="actions">
+      <button class="icon-btn big" id="backBtn" aria-label="Предыдущая" disabled>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
+      </button>
+      <button class="primary" id="newBtn">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>
+        Новая
+      </button>
+      <button class="icon-btn big" id="favBtn" aria-label="В избранное" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg>
+      </button>
+      <button class="icon-btn big accent" id="saveBtn" aria-label="Сохранить">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+      </button>
+    </div>
+  </section>
+</div>
+
+<!-- Сохранение -->
+<div class="sheet" id="saveSheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head"><h2>Готово</h2><button class="icon-btn" data-close aria-label="Закрыть">✕</button></div>
+    <img id="saveImg" alt="Готовые обои">
+    <p class="muted" id="saveInfo"></p>
+    <button class="primary wide" id="shareBtn">Сохранить в Фото</button>
+    <p class="muted small" id="saveHint">Если кнопка не сработала, нажмите на картинку и удерживайте, затем выберите «Сохранить в Фото».</p>
+  </div>
+</div>
+
+<!-- Настройки -->
+<div class="sheet" id="settingsSheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head"><h2>Настройки</h2><button class="icon-btn" data-close aria-label="Закрыть">✕</button></div>
+    <label class="field">Размер картинки
+      <select id="resSel"></select>
+    </label>
+    <label class="toggle"><input type="checkbox" id="grainChk" checked><span>Плёночное зерно</span></label>
+    <label class="toggle"><input type="checkbox" id="lockChk" checked><span>Показывать часы экрана блокировки</span></label>
+    <p class="muted small">Часы видны только в предпросмотре и не попадают в сохранённую картинку.</p>
+  </div>
+</div>
+
+<!-- Избранное -->
+<div class="sheet" id="favSheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head"><h2>Избранное</h2><button class="icon-btn" data-close aria-label="Закрыть">✕</button></div>
+    <div class="fav-grid" id="favGrid"></div>
+    <p class="muted empty" id="favEmpty">Пока пусто. Нажмите на сердце под картинкой, чтобы сохранить понравившийся вариант.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
