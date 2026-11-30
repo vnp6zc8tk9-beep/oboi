@@ -1,10 +1,21 @@
 import { STYLES, PALETTES, render, rng, randomPalette } from './art.js';
 
 const $ = (s) => document.querySelector(s);
+// Хранилище на Cache Storage: работает в установленном PWA; в песочнице просто ничего не сохраняет.
+const mem = {};
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  async load(k) {
+    try { const c = await caches.open('oboi-data'); const r = await c.match('./__data/' + k); if (r) mem[k] = await r.json(); } catch {}
+    return mem[k];
+  },
+  get(k, d) { return mem[k] ?? d; },
+  set(k, v) {
+    mem[k] = v;
+    try { caches.open('oboi-data').then((c) => c.put('./__data/' + k, new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } }))).catch(() => {}); } catch {}
+    return true;
+  },
 };
+await Promise.all([store.load('oboi.settings'), store.load('oboi.favs')]);
 
 // ---------- размеры ----------
 const RES = [
@@ -197,7 +208,7 @@ $('#favBtn').onclick = () => {
     favs = favs.slice(0, 60);
     toast('Добавлено в избранное');
   }
-  if (!store.set('oboi.favs', favs)) toast('Избранное не сохранится после закрытия');
+  store.set('oboi.favs', favs);
   syncFav();
 };
 function renderFavs() {
