@@ -369,10 +369,136 @@ S.tesseract = (ctx, W, H, r, pal) => {
   return { grain: 0.1 };
 };
 
+
+S.starry = (ctx, W, H, r, pal) => {
+  const p = byLum(pal);
+  vgrad(ctx, W, H, [[0, '#010104'], [0.55, mix(p[0], '#000', 0.45)], [1, mix(p[1], '#000', 0.3)]]);
+  const n = makeNoise(r);
+  // Млечный Путь: диагональная полоса
+  const ang = r.range(-1.25, -0.6) + (r() < 0.5 ? 0 : Math.PI / 2 + 0.3);
+  const cx = W * r.range(0.35, 0.65), cy = H * r.range(0.3, 0.5);
+  const dx = Math.cos(ang), dy = Math.sin(ang), bw = W * r.range(0.22, 0.32);
+  const L = Math.hypot(W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 70; i++) {
+    const t = r.range(-0.6, 0.6) * L, off = (r() + r() - 1) * bw * 0.6;
+    const x = cx + dx * t - dy * off, y = cy + dy * t + dx * off, rad = bw * r.range(0.4, 1.1);
+    const c = r.pick(pal.slice(2));
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, rgba(c, 0.1)); g.addColorStop(1, rgba(c, 0));
+    ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // пыль и мелкие звёзды в полосе
+  for (let i = 0; i < 9000; i++) {
+    const t = r.range(-0.6, 0.6) * L, off = (r() + r() + r() - 1.5) * bw * 0.9;
+    const x = cx + dx * t - dy * off, y = cy + dy * t + dx * off;
+    if (n.fbm(x / W * 4, y / W * 4, 3) < -0.12) continue; // тёмные пылевые прожилки
+    const s = W * (0.0004 + Math.pow(r(), 6) * 0.0022);
+    ctx.fillStyle = `rgba(255,255,255,${r.range(0.15, 0.8)})`;
+    ctx.fillRect(x, y, s, s);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  stars(ctx, W, H, r, 500);
+  // яркие звёзды с ореолом и лучами
+  for (let i = 0; i < r.int(6, 12); i++) {
+    const x = r() * W, y = r() * H * 0.8, s = W * r.range(0.003, 0.007), c = mix(r.pick(pal.slice(3)), '#ffffff', 0.6);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, s * 8);
+    g.addColorStop(0, rgba(c, 0.9)); g.addColorStop(0.15, rgba(c, 0.35)); g.addColorStop(1, rgba(c, 0));
+    ctx.fillStyle = g; ctx.fillRect(x - s * 8, y - s * 8, s * 16, s * 16);
+    ctx.strokeStyle = rgba(c, 0.5); ctx.lineWidth = Math.max(1, s * 0.18);
+    ctx.beginPath(); ctx.moveTo(x - s * 9, y); ctx.lineTo(x + s * 9, y); ctx.moveTo(x, y - s * 9); ctx.lineTo(x, y + s * 9); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, s * 0.6, 0, Math.PI * 2); ctx.fill();
+  }
+  // падающая звезда
+  if (r() < 0.7) {
+    const x = W * r.range(0.2, 0.8), y = H * r.range(0.1, 0.4), len = W * r.range(0.2, 0.35), a = r.range(0.35, 0.7) * (r() < 0.5 ? 1 : -1) + (r() < 0.5 ? 0 : 0);
+    const ex = x - Math.cos(a) * len * Math.sign(a), ey = y - Math.abs(Math.sin(a)) * len;
+    const g = ctx.createLinearGradient(x, y, ex, ey);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = g; ctx.lineWidth = W * 0.0025; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+  }
+  // свечение горизонта и холмы
+  const hy = H * r.range(0.87, 0.92);
+  const hg = ctx.createLinearGradient(0, hy - H * 0.15, 0, hy);
+  hg.addColorStop(0, rgba(p[2], 0)); hg.addColorStop(1, rgba(p[2], 0.35));
+  ctx.fillStyle = hg; ctx.fillRect(0, hy - H * 0.15, W, H * 0.15);
+  for (let k = 0; k < 2; k++) {
+    ctx.fillStyle = k ? '#010103' : mix(p[0], '#000', 0.6);
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += W / 200) ctx.lineTo(x, hy + k * H * 0.03 - H * 0.05 * (n.fbm(x / W * (1.5 + k), 5 + k * 3, 4) + 0.5));
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  }
+  return { grain: 0.08 };
+};
+
+S.sea = (ctx, W, H, r, pal) => {
+  const p = byLum(pal);
+  const hz = H * r.range(0.42, 0.52);
+  // небо
+  const sky = ctx.createLinearGradient(0, 0, 0, hz);
+  sky.addColorStop(0, p[1]); sky.addColorStop(0.65, p[3]); sky.addColorStop(1, mix(p[4], '#ffffff', 0.2));
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, hz);
+  const n = makeNoise(r);
+  // солнце у горизонта
+  const sx = W * r.range(0.3, 0.7), sr = W * r.range(0.09, 0.14), sy = hz - sr * r.range(0.2, 0.9);
+  const halo = ctx.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 5);
+  halo.addColorStop(0, rgba(p[4], 0.7)); halo.addColorStop(1, rgba(p[4], 0));
+  ctx.fillStyle = halo; ctx.fillRect(0, 0, W, hz);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, hz); ctx.clip();
+  ctx.fillStyle = mix(p[4], '#ffffff', 0.55); ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+  // облака-полосы
+  for (let i = 0; i < r.int(4, 8); i++) {
+    const y = hz * r.range(0.15, 0.85), w = W * r.range(0.3, 0.8), x = r.range(-0.2, 1) * W, h = H * r.range(0.004, 0.012);
+    ctx.fillStyle = rgba(r() < 0.5 ? p[2] : p[4], r.range(0.25, 0.55));
+    ctx.beginPath(); ctx.ellipse(x + w / 2, y, w / 2, h, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  // море
+  const sea = ctx.createLinearGradient(0, hz, 0, H);
+  sea.addColorStop(0, mix(p[2], p[3], 0.3)); sea.addColorStop(0.4, p[1]); sea.addColorStop(1, mix(p[0], '#000', 0.2));
+  ctx.fillStyle = sea; ctx.fillRect(0, hz, W, H - hz);
+  // ряды волн: с перспективой (дальше — мельче и чаще)
+  const rows = 70;
+  for (let i = 0; i < rows; i++) {
+    const t = i / rows, d = Math.pow(t, 2.1);
+    const y0 = hz + d * (H - hz) + 1;
+    const amp = H * (0.0015 + d * 0.03), freq = 30 - 25 * d;
+    const crest = mix(mix(p[3], p[4], 0.5), p[1], d * 0.7);
+    ctx.beginPath(); ctx.moveTo(0, y0);
+    for (let x = 0; x <= W; x += W / 160) {
+      const u = x / W;
+      ctx.lineTo(x, y0 - amp * (0.6 + n(u * freq * 0.25 + i * 1.7, i * 0.37) * 1.4) * (0.5 + 0.5 * Math.sin(u * freq + i * 2.1)));
+    }
+    ctx.lineTo(W, y0 + amp * 4); ctx.lineTo(0, y0 + amp * 4); ctx.closePath();
+    const g = ctx.createLinearGradient(0, y0 - amp * 2, 0, y0 + amp * 4);
+    g.addColorStop(0, rgba(crest, 0.85 - d * 0.3)); g.addColorStop(0.35, rgba(p[1], 0.5)); g.addColorStop(1, rgba(p[0], 0.25));
+    ctx.fillStyle = g; ctx.fill();
+  }
+  // солнечная дорожка
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 900; i++) {
+    const d = Math.pow(r(), 1.6), y = hz + d * (H - hz);
+    const spread = sr * (0.8 + d * 4.5);
+    const x = sx + (r() + r() + r() - 1.5) * spread;
+    const w = W * (0.006 + d * 0.05) * r.range(0.3, 1), h = Math.max(1, H * (0.0006 + d * 0.0025));
+    ctx.fillStyle = rgba(mix(p[4], '#ffffff', 0.5), r.range(0.15, 0.6) * (1 - d * 0.6));
+    ctx.fillRect(x - w / 2, y, w, h);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // лёгкая дымка у горизонта
+  const mist = ctx.createLinearGradient(0, hz - H * 0.03, 0, hz + H * 0.05);
+  mist.addColorStop(0, rgba(p[4], 0)); mist.addColorStop(0.45, rgba(p[4], 0.3)); mist.addColorStop(1, rgba(p[4], 0));
+  ctx.fillStyle = mist; ctx.fillRect(0, hz - H * 0.03, W, H * 0.08);
+  return { grain: 0.1 };
+};
+
 export const STYLES = [
   { id: 'mesh', name: 'Градиент' },
   { id: 'mountains', name: 'Горы' },
   { id: 'aurora', name: 'Сияние' },
+  { id: 'starry', name: 'Звёздное небо' },
+  { id: 'sea', name: 'Море' },
   { id: 'waves', name: 'Волны' },
   { id: 'planet', name: 'Планета' },
   { id: 'tesseract', name: 'Тессеракт' },
