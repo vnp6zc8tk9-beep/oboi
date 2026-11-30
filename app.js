@@ -247,6 +247,6 @@ syncChips(); syncLock(); applyAspect();
 state.seed = newSeed(); state.palette = pickPalette(state.seed);
 drawPreview();
 
-if ('serviceWorker' in navigator && location.protocol === 'https:' && window.self === window.top) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
+try {
+  if (location.protocol === 'https:' && window.self === window.top && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+} catch {}
