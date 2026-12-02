@@ -493,8 +493,61 @@ S.sea = (ctx, W, H, r, pal) => {
   return { grain: 0.1 };
 };
 
+S.fractal = (ctx, W, H, r, pal) => {
+  const p = byLum(pal);
+  // палитра-LUT: плавный проход по цветам туда и обратно
+  const seq = r() < 0.5 ? [p[0], p[1], p[2], p[3], p[4], p[3], p[2], p[1]] : [p[0], p[2], p[4], p[3], p[1], p[0]];
+  const N = 1024, lut = new Uint8Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const t = i / N * seq.length, k = Math.floor(t), f = t - k;
+    const a = hex2rgb(seq[k % seq.length]), b = hex2rgb(seq[(k + 1) % seq.length]);
+    const e = f * f * (3 - 2 * f);
+    for (let j = 0; j < 3; j++) lut[i * 3 + j] = a[j] + (b[j] - a[j]) * e;
+  }
+  const inside = hex2rgb(mix(p[0], '#000000', 0.5));
+  const julia = r() < 0.55;
+  let cx, cy, span, maxIt, jr = 0, ji = 0;
+  if (julia) {
+    const C = [[-0.8, 0.156], [-0.7269, 0.1889], [0.285, 0.01], [-0.4, 0.6], [0.355, 0.355], [-0.70176, -0.3842], [-0.835, -0.2321], [-0.1, 0.651], [-0.75, 0.11], [0.3, -0.5]];
+    [jr, ji] = r.pick(C); jr += r.range(-0.003, 0.003); ji += r.range(-0.003, 0.003);
+    cx = r.range(-0.15, 0.15); cy = r.range(-0.2, 0.2); span = r.range(1.5, 2.6); maxIt = 300;
+  } else {
+    const T = [[-0.743643887037151, 0.13182590420533], [-0.7453, 0.1127], [-0.16070135, 1.0375665], [-1.25066, 0.02012], [0.001643721971153, -0.822467633298876], [-0.235125, 0.827215], [-0.10109636384562, 0.95628651080914]];
+    [cx, cy] = r.pick(T);
+    span = Math.pow(10, -r.range(1.3, 3.3)); maxIt = Math.round(250 + 120 * Math.log10(1 / span));
+  }
+  const rot = r.range(0, Math.PI * 2), cr = Math.cos(rot), sr = Math.sin(rot);
+  const scale = span / W, freq = r.range(0.025, 0.06), shift = r();
+  const img = ctx.createImageData(W, H), d = img.data;
+  const LOG2 = Math.log(2);
+  for (let py = 0; py < H; py++) {
+    const oy = (py - H / 2) * scale;
+    for (let px = 0; px < W; px++) {
+      const ox = (px - W / 2) * scale;
+      const x0 = cx + ox * cr - oy * sr, y0 = cy + ox * sr + oy * cr;
+      let x, y, ar, ai;
+      if (julia) { x = x0; y = y0; ar = jr; ai = ji; } else { x = 0; y = 0; ar = x0; ai = y0; }
+      let i = 0, x2 = x * x, y2 = y * y;
+      while (x2 + y2 < 256 && i < maxIt) { y = 2 * x * y + ai; x = x2 - y2 + ar; x2 = x * x; y2 = y * y; i++; }
+      const o = (py * W + px) * 4;
+      if (i >= maxIt) { d[o] = inside[0]; d[o + 1] = inside[1]; d[o + 2] = inside[2]; }
+      else {
+        const nu = i + 1 - Math.log(Math.log(x2 + y2) / 2 / LOG2) / LOG2;
+        let t = Math.sqrt(nu) * freq * 6 + shift; t -= Math.floor(t);
+        const k = (t * N | 0) * 3;
+        d[o] = lut[k]; d[o + 1] = lut[k + 1]; d[o + 2] = lut[k + 2];
+      }
+      d[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  vignette(ctx, W, H, 0.3);
+  return { grain: 0.06 };
+};
+
 export const STYLES = [
   { id: 'mesh', name: 'Градиент' },
+  { id: 'fractal', name: 'Фракталы' },
   { id: 'mountains', name: 'Горы' },
   { id: 'aurora', name: 'Сияние' },
   { id: 'starry', name: 'Звёздное небо' },
