@@ -768,3 +768,15 @@ export function render(canvas, W, H, { style, palette, seed, useGrain = true, us
   if (usePhoto) photo(canvas, ctx, W, H, palette, seed, PHOTO_STRENGTH[style] ?? 1.3, useGrain);
   else if (useGrain && out.grain) grain(ctx, W, H, out.grain);
 }
+
+// Готовая картинка (например, из нейросети): заполнение по размеру экрана + лёгкое плёночное зерно.
+export function renderImage(canvas, W, H, img, { useGrain = true } = {}) {
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const iw = img.width, ih = img.height;
+  const s = Math.max(W / iw, H / ih);
+  const dw = iw * s, dh = ih * s;
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  if (useGrain) grain(ctx, W, H, 0.035);
+}
