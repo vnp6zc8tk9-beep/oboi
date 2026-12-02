@@ -740,6 +740,8 @@ function photo(canvas, ctx, W, H, pal, seed, k, useGrain) {
     ctx.putImageData(id, 0, 0);
   } catch {}
 }
+// стили без фотоэффекта (как в первой версии)
+const NO_PHOTO = new Set(['fractal']);
 const PHOTO_STRENGTH = { bauhaus: 1.1, tesseract: 1.2, fractal: 1.2, flow: 1.2 };
 
 export const STYLES = [
@@ -765,7 +767,7 @@ export function render(canvas, W, H, { style, palette, seed, useGrain = true, us
   const out = S[style](ctx, W, H, r, palette) || {};
   ctx.restore();
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.shadowColor = 'transparent';
-  if (usePhoto) photo(canvas, ctx, W, H, palette, seed, PHOTO_STRENGTH[style] ?? 1.3, useGrain);
+  if (usePhoto && !NO_PHOTO.has(style)) photo(canvas, ctx, W, H, palette, seed, PHOTO_STRENGTH[style] ?? 1.3, useGrain);
   else if (useGrain && out.grain) grain(ctx, W, H, out.grain);
 }
 
@@ -779,4 +781,15 @@ export function renderImage(canvas, W, H, img, { useGrain = true } = {}) {
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
   if (useGrain) grain(ctx, W, H, 0.035);
+}
+
+// Случайная палитра первой версии (спокойнее) — для фракталов
+export function randomPaletteClassic(r) {
+  const h = r() * 360, spread = r.range(30, 160), s = r.range(45, 85);
+  const cols = [];
+  for (let i = 0; i < 5; i++) {
+    const t = i / 4;
+    cols.push(hsl2hex((h + spread * t) % 360, s - t * 10 + 5, 8 + t * 80));
+  }
+  return cols;
 }

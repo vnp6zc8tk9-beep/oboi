@@ -1,4 +1,5 @@
-import { STYLES, PALETTES, render, renderImage, rng, randomPalette } from './art.js';
+import { STYLES, PALETTES, render, renderImage, rng, randomPalette as randomPaletteNew, randomPaletteClassic } from './art.js';
+const randomPalette = (r) => (state.style === 'fractal' ? randomPaletteClassic(r) : randomPaletteNew(r));
 
 const $ = (s) => document.querySelector(s);
 // Хранилище на Cache Storage: работает в установленном PWA; в песочнице просто ничего не сохраняет.
