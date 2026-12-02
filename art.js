@@ -62,11 +62,11 @@ export const PALETTES = [
 ];
 
 export function randomPalette(r) {
-  const h = r() * 360, spread = r.range(30, 160), s = r.range(45, 85);
+  const h = r() * 360, spread = r.range(70, 200) * (r() < 0.5 ? 1 : -1), s = r.range(55, 90);
   const cols = [];
   for (let i = 0; i < 5; i++) {
-    const t = i / 4;
-    cols.push(hsl2hex((h + spread * t) % 360, s - t * 10 + 5, 8 + t * 80));
+    const t = i / 4, wob = r.range(-18, 18);
+    cols.push(hsl2hex(((h + spread * t + wob) % 360 + 360) % 360, Math.min(95, s + r.range(-10, 10) - t * 8), 10 + t * 76));
   }
   return cols;
 }
@@ -582,6 +582,97 @@ S.silk = (ctx, W, H, r, pal) => {
   return { grain: 0.12 };
 };
 
+// ---------- фотообработка ----------
+function hex2hsl(hex) {
+  let [r, g, b] = hex2rgb(hex).map((v) => v / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  let h = 0, s = 0;
+  if (mx !== mn) {
+    const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+  }
+  return [h, s * 100, l * 100];
+}
+// дополнительные оттенки: соседние по цветовому кругу и тёплые/холодные сдвиги
+function extraHues(pal, r) {
+  const out = [];
+  for (let i = 0; i < 6; i++) {
+    const [h, s, l] = hex2hsl(r.pick(pal));
+    const dh = r.pick([-50, -30, 30, 50, 180]) + r.range(-12, 12);
+    out.push(hsl2hex(((h + dh) % 360 + 360) % 360, Math.min(95, Math.max(45, s + 15)), Math.min(72, Math.max(38, l))));
+  }
+  return out;
+}
+function softBlur(src, W, H, k) {
+  const w = Math.max(8, Math.round(W / k)), h = Math.max(8, Math.round(H / k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  x.drawImage(src, 0, 0, w, h);
+  return c;
+}
+function photo(canvas, ctx, W, H, pal, seed, strength) {
+  const r = rng(seed ^ 0x7f4a7c15), k = strength;
+  ctx.save();
+  // 1. цветные пятна света — больше оттенков, как в реальном кадре
+  const ex = extraHues(pal, r);
+  ctx.globalCompositeOperation = 'soft-light';
+  for (let i = 0; i < 6; i++) {
+    const x = r() * W, y = r() * H, rad = Math.max(W, H) * r.range(0.3, 0.6), c = ex[i];
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, rgba(c, Math.min(1, 1.1 * k))); g.addColorStop(1, rgba(c, 0));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  // 2. цветокоррекция: тёплый свет сверху, холодные тени снизу
+  const warm = r.pick(['#ffb26b', '#ffc98a', '#ff9e7a', '#ffd6a0']), cool = r.pick(['#2f6bff', '#2bb3c9', '#5a4bff', '#1f8a9e']);
+  const sky = r() < 0.5;
+  const gr = ctx.createLinearGradient(0, sky ? 0 : H, 0, sky ? H : 0);
+  gr.addColorStop(0, rgba(warm, 0.5 * k)); gr.addColorStop(0.5, rgba(warm, 0)); gr.addColorStop(1, rgba(cool, 0.45 * k));
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  // 3. свечение светлых областей (bloom)
+  const small = softBlur(canvas, W, H, 10), sctx = small.getContext('2d');
+  try {
+    const id = sctx.getImageData(0, 0, small.width, small.height), d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const L = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255, m = Math.max(0, (L - 0.5) / 0.5);
+      const f = m * m * 1.3; d[i] *= f; d[i + 1] *= f; d[i + 2] *= f;
+    }
+    sctx.putImageData(id, 0, 0);
+    const blur = softBlur(small, small.width, small.height, 4);
+    ctx.globalCompositeOperation = 'screen'; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.globalAlpha = 0.55 * k; ctx.drawImage(small, 0, 0, W, H);
+    ctx.globalAlpha = 0.7 * k; ctx.drawImage(blur, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+  } catch {}
+  // 4. плёночная засветка у края кадра
+  if (r() < 0.7) {
+    const lx = r() < 0.5 ? r.range(-0.1, 0.15) * W : r.range(0.85, 1.1) * W, ly = r() * H, lr = W * r.range(0.5, 0.9);
+    const lc = r.pick(['#ff6a3d', '#ff3d7f', '#ffb347', '#ff8a5c']);
+    const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr);
+    g.addColorStop(0, rgba(lc, 0.35 * k)); g.addColorStop(0.5, rgba(lc, 0.1 * k)); g.addColorStop(1, rgba(lc, 0));
+    ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  // 5. виньетка объектива
+  ctx.globalCompositeOperation = 'multiply';
+  const v = ctx.createRadialGradient(W / 2, H * 0.48, Math.min(W, H) * 0.35, W / 2, H * 0.48, Math.hypot(W, H) * 0.62);
+  v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(1, `rgba(${Math.round(255 - 110 * k)},${Math.round(255 - 115 * k)},${Math.round(255 - 100 * k)},1)`);
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  // 6. насыщенность и мягкая S-кривая контраста
+  try {
+    const id = ctx.getImageData(0, 0, W, H), d = id.data, sat = 1 + 0.28 * k, con = 0.12 * k;
+    const curve = new Uint8ClampedArray(256);
+    for (let i = 0; i < 256; i++) { const x = i / 255; curve[i] = Math.round(Math.min(1, Math.max(0, x + con * (x - 0.5) * (1 - Math.abs(2 * x - 1)) * 2)) * 255); }
+    for (let i = 0; i < d.length; i += 4) {
+      const R = d[i], G = d[i + 1], B = d[i + 2], L = 0.299 * R + 0.587 * G + 0.114 * B;
+      d[i] = curve[Math.max(0, Math.min(255, L + (R - L) * sat)) | 0];
+      d[i + 1] = curve[Math.max(0, Math.min(255, L + (G - L) * sat)) | 0];
+      d[i + 2] = curve[Math.max(0, Math.min(255, L + (B - L) * sat)) | 0];
+    }
+    ctx.putImageData(id, 0, 0);
+  } catch {}
+}
+const PHOTO_STRENGTH = { bauhaus: 0.45, tesseract: 0.7, fractal: 0.75, flow: 0.8 };
+
 export const STYLES = [
   { id: 'mesh', name: 'Градиент' },
   { id: 'fractal', name: 'Фракталы' },
@@ -597,7 +688,7 @@ export const STYLES = [
   { id: 'bauhaus', name: 'Баухаус' },
 ];
 
-export function render(canvas, W, H, { style, palette, seed, useGrain = true }) {
+export function render(canvas, W, H, { style, palette, seed, useGrain = true, usePhoto = true }) {
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   ctx.save();
@@ -605,5 +696,6 @@ export function render(canvas, W, H, { style, palette, seed, useGrain = true }) 
   const out = S[style](ctx, W, H, r, palette) || {};
   ctx.restore();
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.shadowColor = 'transparent';
-  if (useGrain && out.grain) grain(ctx, W, H, out.grain);
+  if (usePhoto) photo(canvas, ctx, W, H, palette, seed, PHOTO_STRENGTH[style] ?? 1);
+  if (useGrain && out.grain) grain(ctx, W, H, out.grain * (usePhoto ? 0.8 : 1));
 }

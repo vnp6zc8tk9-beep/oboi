@@ -52,16 +52,17 @@ const state = {
   res: saved.res || 'auto',
   grain: saved.grain ?? true,
   lock: saved.lock ?? true,
+  photo: saved.photo ?? true,
 };
 const history = [];
 let favs = store.get('oboi.favs', []);
-const persist = () => store.set('oboi.settings', { style: state.style, palId: state.palId, res: state.res, grain: state.grain, lock: state.lock });
+const persist = () => store.set('oboi.settings', { style: state.style, palId: state.palId, res: state.res, grain: state.grain, lock: state.lock, photo: state.photo });
 
 const newSeed = () => (Math.random() * 2 ** 32) >>> 0;
 function pickPalette(seed) {
   if (state.palId === 'any') {
     const r = rng(seed ^ 0x9e3779b9);
-    return r() < 0.78 ? r.pick(PALETTES).c : randomPalette(r);
+    return r() < 0.6 ? r.pick(PALETTES).c : randomPalette(r);
   }
   if (state.palId === 'gen') return randomPalette(rng(seed ^ 0x51ed27));
   return PALETTES.find((p) => p.id === state.palId).c;
@@ -108,7 +109,7 @@ function drawPreview() {
     const cssW = phone.clientWidth || 300;
     const pw = Math.min(w, Math.round(cssW * Math.min(2, window.devicePixelRatio || 1)));
     const ph = Math.round(pw * h / w);
-    render(canvas, pw, ph, { style: state.style, palette: state.palette, seed: state.seed, useGrain: state.grain });
+    render(canvas, pw, ph, { style: state.style, palette: state.palette, seed: state.seed, useGrain: state.grain, usePhoto: state.photo });
     phone.classList.remove('loading');
     syncFav();
   }, 16));
@@ -168,7 +169,7 @@ $('#saveBtn').onclick = () => {
   setTimeout(() => {
     const [w, h] = resolution(state.res);
     const c = document.createElement('canvas');
-    render(c, w, h, { style: state.style, palette: state.palette, seed: state.seed, useGrain: state.grain });
+    render(c, w, h, { style: state.style, palette: state.palette, seed: state.seed, useGrain: state.grain, usePhoto: state.photo });
     c.toBlob((blob) => {
       phone.classList.remove('loading');
       if (!blob) { toast('Не удалось создать картинку'); return; }
@@ -203,7 +204,7 @@ $('#favBtn').onclick = () => {
   else {
     const c = document.createElement('canvas');
     const [w, h] = resolution(state.res);
-    render(c, 240, Math.round(240 * h / w), { style: state.style, palette: state.palette, seed: state.seed, useGrain: false });
+    render(c, 240, Math.round(240 * h / w), { style: state.style, palette: state.palette, seed: state.seed, useGrain: false, usePhoto: state.photo });
     favs.unshift({ style: state.style, palette: state.palette, seed: state.seed, thumb: c.toDataURL('image/jpeg', 0.8) });
     favs = favs.slice(0, 60);
     toast('Добавлено в избранное');
@@ -236,6 +237,8 @@ resSel.value = state.res;
 resSel.onchange = () => { state.res = resSel.value; persist(); applyAspect(); drawPreview(); };
 $('#grainChk').checked = state.grain;
 $('#grainChk').onchange = (e) => { state.grain = e.target.checked; persist(); drawPreview(); };
+$('#photoChk').checked = state.photo;
+$('#photoChk').onchange = (e) => { state.photo = e.target.checked; persist(); drawPreview(); };
 $('#lockChk').checked = state.lock;
 $('#lockChk').onchange = (e) => { state.lock = e.target.checked; persist(); syncLock(); };
 $('#settingsBtn').onclick = () => open('#settingsSheet');
