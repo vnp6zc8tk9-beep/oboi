@@ -545,9 +545,47 @@ S.fractal = (ctx, W, H, r, pal) => {
   return { grain: 0.06 };
 };
 
+S.silk = (ctx, W, H, r, pal) => {
+  const p = byLum(pal);
+  const seq = r() < 0.5 ? [p[0], p[1], p[2], p[3], p[4], p[3], p[2], p[1]] : [p[1], p[2], p[4], p[3], p[2], p[0]];
+  const N = 1024, lut = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const t = i / N * seq.length, k = Math.floor(t), f = t - k, e = f * f * (3 - 2 * f);
+    const a = hex2rgb(seq[k % seq.length]), b = hex2rgb(seq[(k + 1) % seq.length]);
+    for (let j = 0; j < 3; j++) lut[i * 3 + j] = a[j] + (b[j] - a[j]) * e;
+  }
+  const n = makeNoise(r);
+  // считаем в пониженном разрешении: картинка плавная, апскейл незаметен
+  const w = Math.max(120, Math.round(W / 4)), h = Math.round(w * H / W);
+  const off = document.createElement('canvas'); off.width = w; off.height = h;
+  const octx = off.getContext('2d'), img = octx.createImageData(w, h), d = img.data;
+  const sc = r.range(0.55, 0.85), warp = r.range(0.35, 0.7), bands = r.range(0.7, 1.15);
+  const ang = r.range(-0.9, 0.9), ca = Math.cos(ang), sa = Math.sin(ang), shift = r(), sheen = r.range(0.18, 0.32);
+  const ox = r() * 50, oy = r() * 50;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = x / w * sc, v = y / w * sc;
+    const qx = n.fbm(u + ox, v + oy, 2), qy = n.fbm(u + 5.2 + ox, v + 1.3 + oy, 2);
+    const wv = n.fbm(u + warp * 2 * qx + 1.7, v + warp * 2 * qy + 9.2, 2);
+    const along = (u * sa + v * ca) * bands;
+    const ph = along + wv * 1.3 + shift;
+    let t = ph - Math.floor(ph);
+    const k = (t * N | 0) * 3;
+    // мягкий блеск на гребнях «ткани»
+    const light = 1 + sheen * Math.sin((ph * 3 + qx * 0.5) * Math.PI * 2) * (0.7 + 0.3 * qy);
+    const o = (y * w + x) * 4;
+    d[o] = Math.min(255, lut[k] * light); d[o + 1] = Math.min(255, lut[k + 1] * light); d[o + 2] = Math.min(255, lut[k + 2] * light); d[o + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(off, 0, 0, W, H);
+  vignette(ctx, W, H, 0.22);
+  return { grain: 0.12 };
+};
+
 export const STYLES = [
   { id: 'mesh', name: 'Градиент' },
   { id: 'fractal', name: 'Фракталы' },
+  { id: 'silk', name: 'Переливы' },
   { id: 'mountains', name: 'Горы' },
   { id: 'aurora', name: 'Сияние' },
   { id: 'starry', name: 'Звёздное небо' },
